@@ -2260,6 +2260,32 @@ public class DataBinderTests {
 
 	}
 
+	@Test  // gh-37642
+	public void testTypeMismatchWithManyKeySegmentsLimitsMessageCodes() {
+		BeanWithIntegerMap bean = new BeanWithIntegerMap();
+		DataBinder binder = new DataBinder(bean, "bean");
+
+		StringBuilder sb = new StringBuilder("qty[");
+		for (int i = 0; i < 1000; i++) {
+			sb.append("[]");
+		}
+		String field = sb.append(']').toString();
+
+		MutablePropertyValues mpv = new MutablePropertyValues();
+		mpv.add(field, "invalid");
+		binder.bind(mpv);
+
+		BindingResult result = binder.getBindingResult();
+		assertThat(result.getFieldErrorCount()).isEqualTo(1);
+		FieldError error = result.getFieldErrors().get(0);
+		assertThat(error.getCode()).isEqualTo("typeMismatch");
+		String[] codes = error.getCodes();
+		assertThat(codes.length).isLessThanOrEqualTo(4);
+		assertThat(codes).startsWith("typeMismatch.bean." + error.getField(), "typeMismatch." + error.getField());
+		assertThat(codes).endsWith("typeMismatch");
+		assertThat(codes).doesNotContain("typeMismatch.bean.qty", "typeMismatch.qty");
+	}
+
 	@SuppressWarnings("unused")
 	private static class BeanWithIntegerList {
 
@@ -2271,6 +2297,21 @@ public class DataBinderTests {
 
 		public void setIntegerList(List<Integer> integerList) {
 			this.integerList = integerList;
+		}
+	}
+
+
+	@SuppressWarnings("unused")
+	private static class BeanWithIntegerMap {
+
+		private Map<String, Integer> qty = new HashMap<>();
+
+		public Map<String, Integer> getQty() {
+			return qty;
+		}
+
+		public void setQty(Map<String, Integer> qty) {
+			this.qty = qty;
 		}
 	}
 
